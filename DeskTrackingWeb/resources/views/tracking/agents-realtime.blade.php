@@ -107,46 +107,81 @@
         </div>
 
         <div class="p-8">
-            <div class="bg-slate-900 rounded-3xl overflow-hidden border border-slate-700">
-                <div class="p-6 border-b border-slate-700">
-                    <h2 class="text-lg font-semibold">Real-Time Activity</h2>
+            <div class="bg-slate-900 rounded-3xl overflow-hidden border border-slate-700 shadow-2xl">
+                <div class="p-6 border-b border-slate-700 flex justify-between items-center bg-slate-900/50 backdrop-blur-xl">
+                    <h2 class="text-lg font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-circle-dot text-violet-500 animate-pulse"></i>
+                        Live Agent Activity
+                    </h2>
+                    <div class="text-xs text-slate-500 font-mono" id="lastSyncTime">
+                        Last update: Just now
+                    </div>
                 </div>
-                <table class="w-full">
-                    <thead class="bg-slate-950">
-                        <tr class="text-slate-400 text-sm border-b border-slate-700">
-                            <th class="text-left p-6 font-medium">Agent Name</th>
-                            <th class="text-left p-6 font-medium">Current App</th>
-                            <th class="text-left p-6 font-medium">Title/Activity</th>
-                            <th class="text-left p-6 font-medium">Started At</th>
-                            <th class="text-left p-6 font-medium">Duration</th>
+                <table class="w-full" id="agentsTable">
+                    <thead class="bg-slate-950/50">
+                        <tr class="text-slate-400 text-xs uppercase tracking-wider border-b border-slate-800">
+                            <th class="text-left p-6 font-semibold">Status</th>
+                            <th class="text-left p-6 font-semibold">Agent & Machine</th>
+                            <th class="text-left p-6 font-semibold">Current App</th>
+                            <th class="text-left p-6 font-semibold">Title/Activity</th>
+                            <th class="text-left p-6 font-semibold">Started At</th>
+                            <th class="text-left p-6 font-semibold">Duration</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-800 text-sm">
+                    <tbody class="divide-y divide-slate-800/50 text-sm" id="agentsTableBody">
                         @forelse($agentActivities as $activity)
-                        <tr class="hover:bg-slate-800/70 transition-colors">
-                            <td class="p-6 font-semibold">{{ $activity['agent_name'] }} ({{ $activity['agent_id'] }})</td>
+                        <tr class="hover:bg-slate-800/40 transition-all duration-200 agent-row" data-agent-id="{{ $activity['agent_id'] }}">
+                            <td class="p-6">
+                                <div class="flex items-center gap-2">
+                                    @if($activity['status'] === 'online')
+                                        <div class="relative flex h-3 w-3">
+                                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                                        </div>
+                                        <span class="text-emerald-400 font-medium text-xs uppercase tracking-widest">Online</span>
+                                    @else
+                                        <span class="h-3 w-3 rounded-full bg-slate-600"></span>
+                                        <span class="text-slate-500 font-medium text-xs uppercase tracking-widest">Offline</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="p-6">
+                                <div class="flex flex-col">
+                                    <span class="font-bold text-slate-100">{{ $activity['agent_name'] }}</span>
+                                    <span class="text-xs text-slate-500 font-mono">{{ $activity['machine_id'] ?: 'Unknown PC' }}</span>
+                                </div>
+                            </td>
                             <td class="p-6">
                                 @if($activity['activity_type'])
-                                    <span class="px-2 py-1 bg-slate-800 rounded text-slate-300">
+                                    <span class="px-3 py-1 bg-slate-800/50 border border-slate-700 rounded-full text-xs text-slate-300 font-medium">
                                         {{ $activity['activity_type'] }}
                                     </span>
                                 @else
-                                    <span class="text-slate-500">-</span>
+                                    <span class="text-slate-600 italic">Idle</span>
                                 @endif
                             </td>
-                            <td class="p-6 font-medium">
-                                {{ $activity['current_activity'] ?? 'Idle / No Activity' }}
+                            <td class="p-6">
+                                <div class="max-w-xs truncate font-medium text-slate-300" title="{{ $activity['current_activity'] }}">
+                                    {{ $activity['current_activity'] ?? 'No activity detected' }}
+                                </div>
+                            </td>
+                            <td class="p-6 text-slate-400 font-mono text-xs">
+                                {{ $activity['started_at'] ? \Carbon\Carbon::parse($activity['started_at'])->format('H:i:s') : '--:--:--' }}
                             </td>
                             <td class="p-6">
-                                {{ $activity['started_at'] ? \Carbon\Carbon::parse($activity['started_at'])->format('H:i:s') : '-' }}
-                            </td>
-                            <td class="p-6 font-mono text-emerald-400">
-                                {{ gmdate('H:i:s', $activity['duration_seconds'] ?? 0) }}
+                                <span class="font-mono text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded text-xs duration-counter" data-seconds="{{ $activity['duration_seconds'] ?? 0 }}">
+                                    {{ gmdate('H:i:s', floor($activity['duration_seconds'] ?? 0)) }}
+                                </span>
                             </td>
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="5" class="p-6 text-center text-slate-500">No agents found</td>
+                            <td colspan="6" class="p-12 text-center text-slate-500">
+                                <div class="flex flex-col items-center gap-3">
+                                    <i class="fa-solid fa-users-slash text-4xl opacity-20"></i>
+                                    <span>Aucun agent connecté pour le moment.</span>
+                                </div>
+                            </td>
                         </tr>
                         @endforelse
                     </tbody>
@@ -156,7 +191,72 @@
     </div>
 </div>
 
+<script src="https://js.pusher.com/8.0/pusher.min.js"></script>
 <script>
+// Real-time Durations
+setInterval(() => {
+    document.querySelectorAll('.duration-counter').forEach(el => {
+        let seconds = parseFloat(el.dataset.seconds);
+        // Only increment if the agent is online (we can check the row)
+        const row = el.closest('tr');
+        const isOnline = row.querySelector('.text-emerald-400');
+        if (isOnline) {
+            seconds += 1;
+            el.dataset.seconds = seconds;
+            el.textContent = formatDuration(seconds);
+        }
+    });
+}, 1000);
+
+function formatDuration(sec) {
+    const hours = Math.floor(sec / 3600);
+    const minutes = Math.floor((sec % 3600) / 60);
+    const seconds = Math.floor(sec % 60);
+    return [hours, minutes, seconds].map(v => v < 10 ? "0" + v : v).join(":");
+}
+
+// Pusher Real-time
+const pusher = new Pusher('{{ env('PUSHER_APP_KEY') }}', {
+    cluster: '{{ env('PUSHER_APP_CLUSTER') }}',
+    forceTLS: true
+});
+
+const channel = pusher.subscribe('tracking-updates');
+channel.bind('update', function(data) {
+    console.log('Real-time update received:', data);
+    document.getElementById('lastSyncTime').textContent = 'Last update: ' + new Date().toLocaleTimeString();
+    
+    // Check if we should reload or update DOM
+    // For now, let's update the specific row if it exists, or reload if it's a major change
+    const row = document.querySelector(`.agent-row[data-agent-id="${data.agent_id}"]`);
+    if (row) {
+        // Update activity title
+        const titleEl = row.querySelector('.max-w-xs');
+        if (titleEl && data.message) {
+            titleEl.textContent = data.message;
+            titleEl.title = data.message;
+        }
+
+        // Update status to Online
+        const statusCell = row.querySelector('td:first-child .flex');
+        if (statusCell && !statusCell.querySelector('.text-emerald-400')) {
+            statusCell.innerHTML = `
+                <div class="relative flex h-3 w-3">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                </div>
+                <span class="text-emerald-400 font-medium text-xs uppercase tracking-widest">Online</span>
+            `;
+        }
+
+        // If it's a sync event, we might want to refresh the whole row data from API to be sure
+        // but for now, simple DOM update is enough for "Wow" effect.
+    } else {
+        // New agent or row not found -> Reload
+        window.location.reload();
+    }
+});
+
 function filterByAgent() {
     const agentId = document.getElementById('agentFilter').value;
     const url = new URL(window.location.href);
@@ -170,54 +270,17 @@ function filterByAgent() {
 
 function filterByName() {
     const searchVal = document.getElementById('searchInput').value.toLowerCase();
-    const rows = document.querySelectorAll('tbody tr');
-    let found = false;
+    const rows = document.querySelectorAll('#agentsTableBody tr.agent-row');
     
     rows.forEach(row => {
-        const nameCell = row.querySelector('td:first-child');
-        if (nameCell && row.querySelector('td').colSpan === 1) { // Skip "No agents found" row
-            const name = nameCell.textContent.toLowerCase();
-            if (name.includes(searchVal)) {
-                row.style.display = '';
-                found = true;
-            } else {
-                row.style.display = 'none';
-            }
+        const nameText = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
+        if (nameText.includes(searchVal)) {
+            row.classList.remove('hidden');
+        } else {
+            row.classList.add('hidden');
         }
     });
-    
-    // Update URL without reloading
-    const url = new URL(window.location.href);
-    if (searchVal) {
-        url.searchParams.set('search', searchVal);
-    } else {
-        url.searchParams.delete('search');
-    }
-    window.history.replaceState({}, '', url);
 }
-
-@if($agentId)
-document.getElementById('agentFilter').value = '{{ $agentId }}';
-@endif
-
-let isSearchFocused = false;
-document.getElementById('searchInput').addEventListener('focus', () => isSearchFocused = true);
-document.getElementById('searchInput').addEventListener('blur', () => isSearchFocused = false);
-
-// Restore search value from URL on load
-const urlParams = new URLSearchParams(window.location.search);
-const initialSearch = urlParams.get('search');
-if (initialSearch) {
-    document.getElementById('searchInput').value = initialSearch;
-    filterByName();
-}
-
-// Auto-refresh the page every 5 seconds for real-time effect
-setInterval(() => {
-    if (!isSearchFocused) {
-        window.location.reload();
-    }
-}, 5000);
 </script>
 
 @include('tracking.partials.agent-modal')

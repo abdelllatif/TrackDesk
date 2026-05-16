@@ -52,13 +52,12 @@ class RealTimeTrackingController extends Controller
 
     public function fetchSnapshot()
     {
-        // For multi-agent support, we should return the latest data from the database
-        // instead of polling 127.0.0.1.
-        // However, we keep this for backward compatibility if needed for local debugging.
-        $data = $this->fetchFromApi('/snapshot', 2);
-        if (!isset($data['error'])) {
-            $this->saveSnapshotToDatabase($data);
+        $agentId = request()->query('agent_id');
+        if (! $agentId) {
+            return response()->json(['error' => 'Missing agent_id']);
         }
+
+        $data = $this->getLatestDataFromDb($agentId);
         return response()->json($data);
     }
 
@@ -104,7 +103,10 @@ class RealTimeTrackingController extends Controller
             $pusher->trigger('tracking-updates', 'update', [
                 'agent_id' => $data['agentId'] ?? $data['agent_id'] ?? 'unknown',
                 'agent_name' => $data['agentName'] ?? $data['agent_name'] ?? 'Unknown',
+                'machine_id' => $data['machineId'] ?? $data['machine_id'] ?? null,
+                'session_id' => $data['sessionId'] ?? $data['session_id'] ?? null,
                 'message' => $data['foregroundMessage'] ?? $data['foreground']['message'] ?? '',
+                'event_type' => $data['eventType'] ?? $data['event_type'] ?? 'sync',
                 'timestamp' => now()->toIso8601String()
             ]);
         } catch (\Exception $e) {
@@ -217,7 +219,7 @@ class RealTimeTrackingController extends Controller
         
         return [
             'health' => [
-                'status' => (now()->diffInMinutes($agency->last_seen_at) < 5) ? 'ok' : 'offline',
+                'status' => ($agency->last_seen_at && now()->diffInSeconds($agency->last_seen_at) < 30) ? 'ok' : 'offline',
                 'agentId' => $agency->agent_id,
                 'agentName' => $agency->agent_name,
                 'serverUtc' => now()->toIso8601String(),
@@ -258,9 +260,12 @@ class RealTimeTrackingController extends Controller
         return response()->json(['success' => true, 'data' => $dailyUsage]);
     }
 
-    public function getDailyUsageHistory()
+    public function getDailyUsageHistory(Request $request)
     {
-        $history = DailyUsageTracking::orderBy('tracking_date', 'desc')->get();
+        $agentId = $request->query('agent_id');
+        $history = DailyUsageTracking::when($agentId, fn($q) => $q->where('agent_id', $agentId))
+            ->orderBy('tracking_date', 'desc')
+            ->get();
         return response()->json($history);
     }
 

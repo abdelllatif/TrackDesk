@@ -10,6 +10,12 @@ public class Settings
     [JsonPropertyName("agentId")]
     public string AgentId { get; set; } = "";
 
+    [JsonPropertyName("machineId")]
+    public string MachineId { get; set; } = Environment.MachineName;
+
+    [JsonPropertyName("sessionId")]
+    public string SessionId { get; set; } = Guid.NewGuid().ToString();
+
     [JsonPropertyName("trackingIntervalMs")]
     public int TrackingIntervalMs { get; set; } = 400;
 

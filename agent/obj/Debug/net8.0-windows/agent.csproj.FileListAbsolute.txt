@@ -114,3 +114,4 @@ c:\Users\Abdellatif Hissoune\TrackDesk\agent\obj\tempbuild\Newtonsoft.Json.dll
 c:\Users\Abdellatif Hissoune\TrackDesk\agent\obj\tempbuild\System.CodeDom.dll
 c:\Users\Abdellatif Hissoune\TrackDesk\agent\obj\tempbuild\System.Management.dll
 c:\Users\Abdellatif Hissoune\TrackDesk\agent\obj\tempbuild\runtimes\win\lib\net8.0\System.Management.dll
+C:\Users\Abdellatif Hissoune\TrackDesk\agent\obj\Debug\net8.0-windows\agent.sourcelink.json

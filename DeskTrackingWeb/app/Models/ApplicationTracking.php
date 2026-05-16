@@ -13,6 +13,8 @@ class ApplicationTracking extends Model
 
     protected $fillable = [
         'agent_id',
+        'machine_id',
+        'session_id',
         'application_name',
         'executable_path',
         'is_active',
@@ -29,6 +31,7 @@ class ApplicationTracking extends Model
         'opened_at' => 'datetime',
         'last_seen_at' => 'datetime',
         'closed_at' => 'datetime',
+        'duration_seconds' => 'float',
         'tracking_date' => 'date',
     ];
 }

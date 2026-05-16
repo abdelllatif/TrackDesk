@@ -21,12 +21,14 @@ class TrackingPersistenceService
 
         $agentId = $payload['agent_id'] ?? null;
         $agentName = $payload['agent_name'] ?? 'Unknown Agent';
+        $machineId = $payload['machine_id'] ?? null;
+        $sessionId = $payload['session_id'] ?? null;
 
         if (! $agentId) {
             throw new \InvalidArgumentException('Missing required agent_id');
         }
 
-        $agency = $this->ensureAgency($agentId, $agentName, $payload['ip_address'] ?? null);
+        $agency = $this->ensureAgency($agentId, $agentName, $payload['ip_address'] ?? null, $machineId);
         $snapshotTime = $this->parseDate($payload['server_utc'] ?? $payload['serverUtc'] ?? null) ?? now();
         $trackingDate = $snapshotTime->toDateString();
         $now = now();
@@ -36,24 +38,36 @@ class TrackingPersistenceService
         if (isset($payload['ip_address'])) {
             $agency->ip_address = $payload['ip_address'];
         }
+        if ($machineId) {
+            $agency->machine_id = $machineId;
+        }
         $agency->save();
 
-        $activeAppKeys = $this->persistLiveWindows($agentId, $payload, $trackingDate, $now);
-        $activeBrowserKeys = $this->persistLiveBrowserSessions($agentId, $payload, $trackingDate, $now);
-        $this->persistLiveForeground($agentId, $payload, $trackingDate, $now);
-        $this->persistAppHistory($agentId, $payload, $trackingDate, $now);
-        $this->persistAppForegroundSessions($agentId, $payload, $trackingDate);
-        $this->persistBrowserVisitLog($agentId, $payload, $trackingDate, $now);
-        $this->persistFileActivity($agentId, $payload, $trackingDate);
-        $this->persistDailyStats($agentId, $payload, $trackingDate);
+        $context = [
+            'agent_id' => $agentId,
+            'machine_id' => $machineId,
+            'session_id' => $sessionId,
+            'tracking_date' => $trackingDate,
+            'now' => $now
+        ];
 
-        $this->finalizeInactiveWindows($agentId, $activeAppKeys, $trackingDate, $now);
-        $this->finalizeInactiveBrowsers($agentId, $activeBrowserKeys, $trackingDate, $now);
-        $this->finalizeInactiveApplications($agentId, $activeAppKeys, $trackingDate, $now);
+        $activeAppKeys = $this->persistLiveWindows($context, $payload);
+        $activeBrowserKeys = $this->persistLiveBrowserSessions($context, $payload);
+        $this->persistLiveForeground($context, $payload);
+        $this->persistAppHistory($context, $payload);
+        $this->persistAppForegroundSessions($context, $payload);
+        $this->persistBrowserVisitLog($context, $payload);
+        $this->persistFileActivity($context, $payload);
+        $this->persistDailyStats($context, $payload);
+
+        $this->finalizeInactiveWindows($agentId, $machineId, $activeAppKeys, $trackingDate, $now);
+        $this->finalizeInactiveBrowsers($agentId, $machineId, $activeBrowserKeys, $trackingDate, $now);
+        $this->finalizeInactiveApplications($agentId, $machineId, $activeAppKeys, $trackingDate, $now);
 
         return [
             'agent_id' => $agency->agent_id,
             'agent_name' => $agency->agent_name,
+            'machine_id' => $agency->machine_id,
             'tracking_date' => $trackingDate,
             'saved_at' => $now->toIso8601String(),
         ];
@@ -76,19 +90,37 @@ class TrackingPersistenceService
         return $normalized;
     }
 
-    protected function ensureAgency(string $agentId, string $agentName, ?string $ipAddress = null): Agency
+    protected function ensureAgency(string $agentId, string $agentName, ?string $ipAddress = null, ?string $machineId = null): Agency
     {
-        $agency = Agency::firstOrCreate(
-            ['agent_id' => $agentId],
-            [
-                'agent_name' => $agentName, 
+        // Try to find by machine_id first if provided
+        $agency = null;
+        if ($machineId) {
+            $agency = Agency::where('machine_id', $machineId)->first();
+        }
+
+        // Fallback to agent_id if machine_id not found or not provided
+        if (! $agency) {
+            $agency = Agency::where('agent_id', $agentId)->first();
+        }
+
+        if (! $agency) {
+            $agency = Agency::create([
+                'agent_id' => $agentId,
+                'agent_name' => $agentName,
+                'machine_id' => $machineId,
                 'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32)),
                 'ip_address' => $ipAddress
-            ]
-        );
-
-        if ($agency->agent_name !== $agentName) {
+            ]);
+        } else {
+            // Update existing record
             $agency->agent_name = $agentName;
+            $agency->agent_id = $agentId; // Keep it updated
+            if ($machineId) {
+                $agency->machine_id = $machineId;
+            }
+            if ($ipAddress) {
+                $agency->ip_address = $ipAddress;
+            }
             $agency->save();
         }
 
@@ -108,41 +140,101 @@ class TrackingPersistenceService
         }
     }
 
-    protected function persistLiveForeground(string $agentId, array $payload, string $trackingDate, Carbon $now): void
+    public function persistEvent(array $payload): array
     {
-        // Foreground state is captured through the live window and browser session data.
-        // No dedicated persistence row exists in the current schema.
+        $payload = $this->normalizePayload($payload);
+        
+        $agentId = $payload['agent_id'] ?? null;
+        $agentName = $payload['agent_name'] ?? 'Unknown Agent';
+        $machineId = $payload['machine_id'] ?? null;
+        $sessionId = $payload['session_id'] ?? null;
+        $eventType = $payload['event_type'] ?? 'Generic';
+        $data = $payload['data'] ?? [];
+
+        if (! $agentId) {
+            throw new \InvalidArgumentException('Missing required agent_id');
+        }
+
+        $agency = $this->ensureAgency($agentId, $agentName, $payload['ip_address'] ?? null, $machineId);
+        $now = now();
+
+        // Update agency status
+        $agency->last_seen_at = $now;
+        if (isset($payload['ip_address'])) {
+            $agency->ip_address = $payload['ip_address'];
+        }
+        if ($machineId) {
+            $agency->machine_id = $machineId;
+        }
+        $agency->save();
+
+        $context = [
+            'agent_id' => $agentId,
+            'machine_id' => $machineId,
+            'session_id' => $sessionId,
+            'tracking_date' => $now->toDateString(),
+            'now' => $now
+        ];
+
+        switch ($eventType) {
+            case 'AppForegroundSession':
+                $this->persistAppForegroundSessions($context, ['app_foreground_sessions' => [$data]]);
+                break;
+            case 'BrowserNavigation':
+                $this->persistBrowserVisitLog($context, ['browser_visit_log' => [$data]]);
+                break;
+            case 'FileActivity':
+                $this->persistFileActivity($context, ['file_activity' => [$data]]);
+                break;
+            case 'LiveAppsSnapshot':
+                $this->persistLiveWindows($context, ['live_windows' => $data]);
+                break;
+            case 'BrowserDomainStats':
+                // Handled as part of daily stats or separate stats table if needed
+                break;
+            case 'DailyStats':
+                $this->persistDailyStats($context, ['daily_stats' => $data]);
+                break;
+        }
+
+        return [
+            'agent_id' => $agency->agent_id,
+            'event_type' => $eventType,
+            'processed_at' => $now->toIso8601String(),
+        ];
     }
 
-    protected function persistLiveWindows(string $agentId, array $payload, string $trackingDate, Carbon $now): array
+    protected function persistLiveWindows(array $context, array $payload): array
     {
         $activeKeys = [];
-
         $windows = $payload['live_windows'] ?? [];
         if (! is_array($windows)) {
             return $activeKeys;
         }
 
         foreach ($windows as $win) {
-            $title = Arr::get($win, 'windowtitle', 'Unknown');
-            $application = Arr::get($win, 'processname', 'Unknown');
-            $url = Arr::get($win, 'currenttaborurlhint');
-            $duration = (int) (Arr::get($win, 'seenseconds', 0));
-            $activatedAt = $this->parseDate(Arr::get($win, 'windowfirstseenutc')) ?? $now;
+            $title = Arr::get($win, 'window_title', Arr::get($win, 'windowtitle', 'Unknown'));
+            $application = Arr::get($win, 'process_name', Arr::get($win, 'processname', 'Unknown'));
+            $displayName = Arr::get($win, 'display_name', Arr::get($win, 'displayname', $application));
+            $url = Arr::get($win, 'current_tab', Arr::get($win, 'currenttab'));
+            $duration = (float) (Arr::get($win, 'seen_seconds', Arr::get($win, 'seenseconds', 0)));
+            $activatedAt = $this->parseDate(Arr::get($win, 'window_first_seen_utc', Arr::get($win, 'windowfirstseenutc'))) ?? $context['now'];
 
             $window = WindowTracking::updateOrCreate(
                 [
-                    'agent_id' => $agentId,
+                    'agent_id' => $context['agent_id'],
+                    'machine_id' => $context['machine_id'],
                     'window_title' => $title,
-                    'application_name' => $application,
-                    'tracking_date' => $trackingDate,
+                    'application_name' => $displayName,
+                    'tracking_date' => $context['tracking_date'],
                 ],
                 [
+                    'session_id' => $context['session_id'],
                     'url' => $url,
                     'is_active' => true,
                     'status' => 'active',
                     'activated_at' => $activatedAt,
-                    'last_seen_at' => $now,
+                    'last_seen_at' => $context['now'],
                     'duration_seconds' => $duration,
                     'deactivated_at' => null,
                 ]
@@ -153,15 +245,17 @@ class TrackingPersistenceService
             // Also update ApplicationTracking to mark this app as active
             ApplicationTracking::updateOrCreate(
                 [
-                    'agent_id' => $agentId,
-                    'application_name' => $application,
-                    'tracking_date' => $trackingDate,
+                    'agent_id' => $context['agent_id'],
+                    'application_name' => $displayName,
+                    'tracking_date' => $context['tracking_date'],
                 ],
                 [
+                    'machine_id' => $context['machine_id'],
+                    'session_id' => $context['session_id'],
                     'is_active' => true,
                     'status' => 'active',
                     'opened_at' => $activatedAt,
-                    'last_seen_at' => $now,
+                    'last_seen_at' => $context['now'],
                     'duration_seconds' => $duration,
                 ]
             );
@@ -170,10 +264,9 @@ class TrackingPersistenceService
         return $activeKeys;
     }
 
-    protected function persistLiveBrowserSessions(string $agentId, array $payload, string $trackingDate, Carbon $now): array
+    protected function persistLiveBrowserSessions(array $context, array $payload): array
     {
         $activeKeys = [];
-
         $sessions = $payload['active_browser_sessions'] ?? [];
         if (! is_array($sessions)) {
             return $activeKeys;
@@ -183,24 +276,26 @@ class TrackingPersistenceService
             $url = Arr::get($session, 'url', 'Unknown');
             $domain = Arr::get($session, 'domain', 'Unknown');
             $browser = Arr::get($session, 'browser', 'Unknown');
-            $pageTitle = Arr::get($session, 'pagetitle');
-            $duration = (int) (Arr::get($session, 'durationseconds', 0));
-            $visitedAt = $this->parseDate(Arr::get($session, 'visitstartedutc')) ?? $now;
+            $pageTitle = Arr::get($session, 'page_title', Arr::get($session, 'pagetitle'));
+            $duration = (float) (Arr::get($session, 'duration_seconds', Arr::get($session, 'durationseconds', 0)));
+            $visitedAt = $this->parseDate(Arr::get($session, 'visit_started_utc', Arr::get($session, 'visitstartedutc'))) ?? $context['now'];
 
             $browserTracking = BrowserTracking::updateOrCreate(
                 [
-                    'agent_id' => $agentId,
+                    'agent_id' => $context['agent_id'],
+                    'machine_id' => $context['machine_id'],
                     'url' => $url,
                     'domain' => $domain,
-                    'tracking_date' => $trackingDate,
+                    'tracking_date' => $context['tracking_date'],
                 ],
                 [
+                    'session_id' => $context['session_id'],
                     'browser_name' => $browser,
                     'page_title' => $pageTitle,
                     'is_active' => true,
                     'status' => 'active',
                     'visited_at' => $visitedAt,
-                    'last_seen_at' => $now,
+                    'last_seen_at' => $context['now'],
                     'duration_seconds' => $duration,
                     'closed_at' => null,
                 ]
@@ -212,7 +307,7 @@ class TrackingPersistenceService
         return $activeKeys;
     }
 
-    protected function persistAppHistory(string $agentId, array $payload, string $trackingDate, Carbon $now): void
+    protected function persistAppHistory(array $context, array $payload): void
     {
         $apps = $payload['apps_history'] ?? [];
         if (! is_array($apps)) {
@@ -220,30 +315,32 @@ class TrackingPersistenceService
         }
 
         foreach ($apps as $app) {
-            $processName = Arr::get($app, 'processname', Arr::get($app, 'processName', 'Unknown'));
-            $displayName = Arr::get($app, 'displayname', Arr::get($app, 'displayName', $processName));
-            $foregroundSeconds = (int) (Arr::get($app, 'foregroundseconds', Arr::get($app, 'foregroundSeconds', 0)));
-            $totalSeconds = (int) (Arr::get($app, 'totalseconds', Arr::get($app, 'totalSeconds', $foregroundSeconds)));
+            $processName = Arr::get($app, 'process_name', Arr::get($app, 'processname', 'Unknown'));
+            $displayName = Arr::get($app, 'display_name', Arr::get($app, 'displayname', $processName));
+            $foregroundSeconds = (float) (Arr::get($app, 'foreground_seconds', Arr::get($app, 'foregroundseconds', 0)));
+            $totalSeconds = (float) (Arr::get($app, 'total_seconds', Arr::get($app, 'totalseconds', $foregroundSeconds)));
 
             ApplicationTracking::updateOrCreate(
                 [
-                    'agent_id' => $agentId,
-                    'application_name' => $processName,
-                    'tracking_date' => $trackingDate,
+                    'agent_id' => $context['agent_id'],
+                    'machine_id' => $context['machine_id'],
+                    'application_name' => $displayName,
+                    'tracking_date' => $context['tracking_date'],
                 ],
                 [
+                    'session_id' => $context['session_id'],
                     'is_active' => false,
                     'status' => 'completed',
                     'duration_seconds' => $totalSeconds,
-                    'opened_at' => $now,
-                    'closed_at' => $now,
-                    'last_seen_at' => $now,
+                    'opened_at' => $context['now'],
+                    'closed_at' => $context['now'],
+                    'last_seen_at' => $context['now'],
                 ]
             );
         }
     }
 
-    protected function persistAppForegroundSessions(string $agentId, array $payload, string $trackingDate): void
+    protected function persistAppForegroundSessions(array $context, array $payload): void
     {
         $sessions = $payload['app_foreground_sessions'] ?? [];
         if (! is_array($sessions)) {
@@ -251,35 +348,44 @@ class TrackingPersistenceService
         }
 
         foreach ($sessions as $session) {
-            $processName = Arr::get($session, 'processname', Arr::get($session, 'processName', 'Unknown'));
-            $displayName = Arr::get($session, 'displayname', Arr::get($session, 'displayName', $processName));
-            $windowTitle = Arr::get($session, 'windowtitle', Arr::get($session, 'windowTitle', 'Unknown'));
-            $startedAt = $this->parseDate(Arr::get($session, 'startedutc', Arr::get($session, 'startedUtc'))) ?? now();
-            $endedAt = $this->parseDate(Arr::get($session, 'endedutc', Arr::get($session, 'endedUtc'))) ?? $startedAt;
-            $duration = (int) (Arr::get($session, 'durationseconds', Arr::get($session, 'durationSeconds', $startedAt->diffInSeconds($endedAt))));
+            $processName = Arr::get($session, 'process_name', Arr::get($session, 'processname', 'Unknown'));
+            $displayName = Arr::get($session, 'display_name', Arr::get($session, 'displayname', $processName));
+            $title = Arr::get($session, 'window_title', Arr::get($session, 'windowtitle', 'Unknown'));
+            $start = $this->parseDate(Arr::get($session, 'start_utc', Arr::get($session, 'startutc'))) ?? $context['now'];
+            $end = $this->parseDate(Arr::get($session, 'end_utc', Arr::get($session, 'endutc'))) ?? $context['now'];
+            $duration = (float) (Arr::get($session, 'duration_seconds', Arr::get($session, 'durationseconds', 0)));
 
-            ApplicationTracking::updateOrCreate(
-                [
-                    'agent_id' => $agentId,
-                    'application_name' => $processName,
-                    'opened_at' => $startedAt,
-                ],
-                [
-                    'executable_path' => $displayName,
-                    'is_active' => false,
-                    'status' => 'completed',
-                    'window_title' => $windowTitle,
-                    'opened_at' => $startedAt,
-                    'closed_at' => $endedAt,
-                    'last_seen_at' => $endedAt,
-                    'duration_seconds' => $duration,
-                    'tracking_date' => $startedAt->toDateString(),
-                ]
-            );
+            if ($duration <= 0) {
+                $duration = $end->diffInSeconds($start);
+            }
+
+            WindowTracking::create([
+                'agent_id' => $context['agent_id'],
+                'machine_id' => $context['machine_id'],
+                'session_id' => $context['session_id'],
+                'application_name' => $displayName,
+                'window_title' => $title,
+                'activated_at' => $start,
+                'deactivated_at' => $end,
+                'last_seen_at' => $end,
+                'duration_seconds' => $duration,
+                'is_active' => false,
+                'status' => 'completed',
+                'tracking_date' => $start->toDateString(),
+            ]);
+
+            $this->logActivity($context, [
+                'type' => 'app',
+                'app_name' => $displayName,
+                'window_title' => $title,
+                'started_at' => $start,
+                'ended_at' => $end,
+                'duration_seconds' => $duration,
+            ]);
         }
     }
 
-    protected function persistBrowserVisitLog(string $agentId, array $payload, string $trackingDate, Carbon $now): void
+    protected function persistBrowserVisitLog(array $context, array $payload): void
     {
         $visits = $payload['browser_visit_log'] ?? [];
         if (! is_array($visits)) {
@@ -290,179 +396,179 @@ class TrackingPersistenceService
             $url = Arr::get($visit, 'url', 'Unknown');
             $domain = Arr::get($visit, 'domain', 'Unknown');
             $browser = Arr::get($visit, 'browser', 'Unknown');
-            $pageTitle = Arr::get($visit, 'pagetitle', Arr::get($visit, 'pageTitle'));
-            $startedAt = $this->parseDate(Arr::get($visit, 'visitstartedutc', Arr::get($visit, 'visitStartedUtc'))) ?? $now;
-            $endedAt = $this->parseDate(Arr::get($visit, 'visitendedutc', Arr::get($visit, 'visitEndedUtc')));
-            $duration = (int) (Arr::get($visit, 'durationseconds', Arr::get($visit, 'durationSeconds', 0)));
-            $isActive = $endedAt === null;
-            $status = $isActive ? 'active' : 'completed';
+            $pageTitle = Arr::get($visit, 'page_title', Arr::get($visit, 'pagetitle'));
+            $visitTime = $this->parseDate(Arr::get($visit, 'visit_time', Arr::get($visit, 'visittime'))) ?? $context['now'];
+            $endTime = $this->parseDate(Arr::get($visit, 'end_time', Arr::get($visit, 'endtime')));
+            $duration = (float) (Arr::get($visit, 'duration_seconds', Arr::get($visit, 'durationseconds', 0)));
 
-            BrowserTracking::updateOrCreate(
-                [
-                    'agent_id' => $agentId,
-                    'url' => $url,
-                    'domain' => $domain,
-                    'visited_at' => $startedAt,
-                ],
-                [
-                    'browser_name' => $browser,
-                    'page_title' => $pageTitle,
-                    'is_active' => $isActive,
-                    'status' => $status,
-                    'last_seen_at' => $endedAt ?? $now,
-                    'closed_at' => $endedAt,
-                    'duration_seconds' => $duration,
-                    'tracking_date' => $trackingDate,
-                ]
-            );
+            BrowserTracking::create([
+                'agent_id' => $context['agent_id'],
+                'machine_id' => $context['machine_id'],
+                'session_id' => $context['session_id'],
+                'url' => $url,
+                'domain' => $domain,
+                'browser_name' => $browser,
+                'page_title' => $pageTitle,
+                'is_active' => false,
+                'status' => 'completed',
+                'visited_at' => $visitTime,
+                'closed_at' => $endTime,
+                'last_seen_at' => $endTime ?? $visitTime,
+                'duration_seconds' => $duration,
+                'tracking_date' => $visitTime->toDateString(),
+            ]);
+
+            $this->logActivity($context, [
+                'type' => 'browser',
+                'website' => $domain,
+                'window_title' => $pageTitle,
+                'started_at' => $visitTime,
+                'ended_at' => $endTime,
+                'duration_seconds' => $duration,
+            ]);
         }
     }
 
-    protected function persistFileActivity(string $agentId, array $payload, string $trackingDate): void
+    protected function persistFileActivity(array $context, array $payload): void
     {
-        $files = $payload['recent_file_activity'] ?? [];
+        $files = $payload['file_activity'] ?? [];
         if (! is_array($files)) {
             return;
         }
 
         foreach ($files as $file) {
-            $path = Arr::get($file, 'filepath', Arr::get($file, 'filePath', 'Unknown'));
-            if (! $path) {
-                continue;
-            }
+            $path = Arr::get($file, 'file_path', Arr::get($file, 'filepath', 'Unknown'));
+            $name = Arr::get($file, 'file_name', Arr::get($file, 'filename', 'Unknown'));
+            $type = Arr::get($file, 'type', 'Activity');
+            $time = $this->parseDate(Arr::get($file, 'time')) ?? $context['now'];
 
-            $action = strtolower(Arr::get($file, 'type', Arr::get($file, 'action', 'opened')));
-            if (! in_array($action, ['opened', 'created', 'modified', 'deleted', 'downloaded'], true)) {
-                $action = 'opened';
-            }
+            FileTracking::create([
+                'agent_id' => $context['agent_id'],
+                'machine_id' => $context['machine_id'],
+                'session_id' => $context['session_id'],
+                'file_path' => $path,
+                'file_name' => $name,
+                'extension' => Arr::get($file, 'extension'),
+                'folder' => Arr::get($file, 'folder'),
+                'activity_type' => $type,
+                'occurred_at' => $time,
+                'tracking_date' => $time->toDateString(),
+            ]);
 
-            $actionTime = $this->parseDate(Arr::get($file, 'timeutc', Arr::get($file, 'actionTime', Arr::get($file, 'timeUtc')))) ?? now();
-            $fileName = Arr::get($file, 'filename', Arr::get($file, 'fileName', pathinfo($path, PATHINFO_BASENAME)));
-            $extension = Arr::get($file, 'extension', Arr::get($file, 'fileExtension', pathinfo($path, PATHINFO_EXTENSION)));
-            $folder = Arr::get($file, 'folder', Arr::get($file, 'Folder'));
-            $details = Arr::get($file, 'details');
-
-            FileTracking::updateOrCreate(
-                [
-                    'agent_id' => $agentId,
-                    'file_path' => $path,
-                    'action' => $action,
-                    'action_time' => $actionTime,
-                ],
-                [
-                    'file_name' => $fileName,
-                    'file_extension' => $extension ? '.' . ltrim($extension, '.') : null,
-                    'application_used' => Arr::get($file, 'applicationUsed', Arr::get($file, 'application_used')),
-                    'tracking_date' => $trackingDate,
-                ]
-            );
+            $this->logActivity($context, [
+                'type' => 'file',
+                'file_name' => $name,
+                'file_path' => $path,
+                'window_title' => $type,
+                'started_at' => $time,
+                'ended_at' => $time,
+            ]);
         }
     }
 
-    protected function persistDailyStats(string $agentId, array $payload, string $trackingDate): void
+    protected function persistDailyStats(array $context, array $payload): void
     {
-        $daily = $payload['stats'] ?? $payload['daily_stats'] ?? [];
-        if (! is_array($daily) || empty($daily)) {
+        $stats = Arr::get($payload, 'daily_stats');
+        if (! $stats) {
             return;
         }
 
-        foreach ($daily as $record) {
-            $date = $this->parseDate(Arr::get($record, 'date'))?->toDateString() ?? $trackingDate;
-            DailyUsageTracking::updateOrCreate(
-                [
-                    'agent_id' => $agentId,
-                    'tracking_date' => $date,
-                ],
-                [
-                    'total_usage_seconds' => (float) (Arr::get($record, 'seconds') ?? 0),
-                    'browser_usage' => [],
-                    'application_usage' => [],
-                    'domain_stats' => [],
-                ]
-            );
-        }
+        $trackingDate = Arr::get($payload, 'tracking_date', Arr::get($stats, 'tracking_date', $context['tracking_date']));
+
+        DailyUsageTracking::updateOrCreate(
+            [
+                'agent_id' => $context['agent_id'],
+                'tracking_date' => $trackingDate,
+            ],
+            [
+                'machine_id' => $context['machine_id'],
+                'session_id' => $context['session_id'],
+                'total_usage_seconds' => (float) (Arr::get($stats, 'total_usage_seconds', Arr::get($stats, 'totalUsageSeconds', 0))),
+                'application_usage' => Arr::get($stats, 'application_usage', Arr::get($stats, 'applicationUsage', [])),
+                'browser_usage' => Arr::get($stats, 'browser_usage', Arr::get($stats, 'browserUsage', [])),
+                'domain_stats' => Arr::get($stats, 'domain_stats', Arr::get($stats, 'domainStats', [])),
+                'files_opened' => (int) (Arr::get($stats, 'files_opened', Arr::get($stats, 'filesOpened', 0))),
+                'files_created' => (int) (Arr::get($stats, 'files_created', Arr::get($stats, 'filesCreated', 0))),
+                'files_modified' => (int) (Arr::get($stats, 'files_modified', Arr::get($stats, 'filesModified', 0))),
+                'files_deleted' => (int) (Arr::get($stats, 'files_deleted', Arr::get($stats, 'filesDeleted', 0))),
+                'files_downloaded' => (int) (Arr::get($stats, 'files_downloaded', Arr::get($stats, 'filesDownloaded', 0))),
+            ]
+        );
     }
 
-    protected function finalizeInactiveWindows(string $agentId, array $activeKeys, string $trackingDate, Carbon $now): void
+    protected function logActivity(array $context, array $data): void
     {
-        $inactiveWindows = WindowTracking::where('agent_id', $agentId)
+        \App\Models\ActivityLog::create(array_merge([
+            'agent_id' => $context['agent_id'],
+            'machine_id' => $context['machine_id'],
+            'session_id' => $context['session_id'],
+        ], $data));
+    }
+
+    protected function finalizeInactiveWindows(string $agentId, ?string $machineId, array $activeKeys, string $trackingDate, Carbon $now): void
+    {
+        WindowTracking::where('agent_id', $agentId)
+            ->when($machineId, fn($q) => $q->where('machine_id', $machineId))
             ->where('tracking_date', $trackingDate)
+            ->where('is_active', true)
             ->where('status', 'active')
-            ->where('is_active', true)
-            ->get();
-
-        foreach ($inactiveWindows as $window) {
-            if (in_array($this->windowKey($window), $activeKeys, true)) {
-                continue;
-            }
-
-            $window->status = 'completed';
-            $window->is_active = false;
-            $window->duration_seconds = max(0, $now->diffInSeconds($window->activated_at ?? $now));
-            $window->deactivated_at = $window->deactivated_at ?? $now;
-            $window->last_seen_at = $now;
-            $window->save();
-        }
+            ->get()
+            ->each(function ($win) use ($activeKeys, $now) {
+                if (! in_array($this->windowKey($win), $activeKeys)) {
+                    $win->update([
+                        'is_active' => false,
+                        'status' => 'inactive',
+                        'deactivated_at' => $now,
+                    ]);
+                }
+            });
     }
 
-    protected function finalizeInactiveBrowsers(string $agentId, array $activeKeys, string $trackingDate, Carbon $now): void
+    protected function finalizeInactiveBrowsers(string $agentId, ?string $machineId, array $activeKeys, string $trackingDate, Carbon $now): void
     {
-        $inactiveBrowsers = BrowserTracking::where('agent_id', $agentId)
+        BrowserTracking::where('agent_id', $agentId)
+            ->when($machineId, fn($q) => $q->where('machine_id', $machineId))
             ->where('tracking_date', $trackingDate)
+            ->where('is_active', true)
             ->where('status', 'active')
-            ->where('is_active', true)
-            ->get();
-
-        foreach ($inactiveBrowsers as $browser) {
-            if (in_array($this->browserKey($browser), $activeKeys, true)) {
-                continue;
-            }
-
-            $browser->status = 'completed';
-            $browser->is_active = false;
-            $browser->duration_seconds = max(0, $now->diffInSeconds($browser->visited_at ?? $now));
-            $browser->closed_at = $browser->closed_at ?? $now;
-            $browser->last_seen_at = $now;
-            $browser->save();
-        }
+            ->get()
+            ->each(function ($sess) use ($activeKeys, $now) {
+                if (! in_array($this->browserKey($sess), $activeKeys)) {
+                    $sess->update([
+                        'is_active' => false,
+                        'status' => 'inactive',
+                        'closed_at' => $now,
+                    ]);
+                }
+            });
     }
 
-    protected function finalizeInactiveApplications(string $agentId, array $activeWindowKeys, string $trackingDate, Carbon $now): void
+    protected function finalizeInactiveApplications(string $agentId, ?string $machineId, array $activeAppNames, string $trackingDate, Carbon $now): void
     {
-        $activeAppNames = [];
-        foreach ($activeWindowKeys as $key) {
-            // Keys are MD5, so we can't easily reverse them. 
-            // But we can just use the application_name directly if we pass it.
-        }
-        
-        // Actually, it's easier to just fetch all active apps and check if they still have an active window
-        $activeApps = ApplicationTracking::where('agent_id', $agentId)
+        ApplicationTracking::where('agent_id', $agentId)
+            ->when($machineId, fn($q) => $q->where('machine_id', $machineId))
             ->where('tracking_date', $trackingDate)
             ->where('is_active', true)
-            ->get();
-
-        foreach ($activeApps as $app) {
-            $hasActiveWindow = WindowTracking::where('agent_id', $agentId)
-                ->where('application_name', $app->application_name)
-                ->where('is_active', true)
-                ->exists();
-
-            if (!$hasActiveWindow) {
-                $app->is_active = false;
-                $app->status = 'completed';
-                $app->closed_at = $now;
-                $app->save();
-            }
-        }
+            ->where('status', 'active')
+            ->get()
+            ->each(function ($app) use ($activeAppNames, $now) {
+                if (! in_array($app->application_name, $activeAppNames)) {
+                    $app->update([
+                        'is_active' => false,
+                        'status' => 'inactive',
+                        'closed_at' => $now,
+                    ]);
+                }
+            });
     }
 
-    protected function windowKey(WindowTracking $window): string
+    protected function windowKey(WindowTracking $win): string
     {
-        return md5(sprintf('%s|%s|%s|%s', $window->agent_id, $window->window_title, $window->application_name, $window->url));
+        return "{$win->application_name}|{$win->window_title}";
     }
 
-    protected function browserKey(BrowserTracking $browser): string
+    protected function browserKey(BrowserTracking $sess): string
     {
-        return md5(sprintf('%s|%s|%s|%s', $browser->agent_id, $browser->url, $browser->domain, $browser->browser_name));
+        return "{$sess->domain}|{$sess->url}";
     }
 }

@@ -15,6 +15,17 @@ use App\Http\Controllers\SessionTrackingController;
 |
 */
 
+// Ingestion API Routes
+Route::prefix('tracking')->group(function () {
+    Route::post('/sync', [\App\Http\Controllers\TrackingIngestionController::class, 'sync']);
+    Route::post('/app-foreground-session', [\App\Http\Controllers\TrackingIngestionController::class, 'appForegroundSession']);
+    Route::post('/browser-navigation', [\App\Http\Controllers\TrackingIngestionController::class, 'browserNavigation']);
+    Route::post('/file-activity', [\App\Http\Controllers\TrackingIngestionController::class, 'fileActivity']);
+    Route::post('/live-apps-snapshot', [\App\Http\Controllers\TrackingIngestionController::class, 'liveAppsSnapshot']);
+    Route::post('/browser-domain-stats', [\App\Http\Controllers\TrackingIngestionController::class, 'browserDomainStats']);
+    Route::post('/daily-stats', [\App\Http\Controllers\TrackingIngestionController::class, 'dailyStats']);
+});
+
 // Session Management API Routes (no CSRF protection)
 Route::prefix('sessions')->group(function () {
     Route::post('/start', [SessionTrackingController::class, 'startSession']);

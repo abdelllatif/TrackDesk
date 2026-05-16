@@ -77,3 +77,17 @@
 [2026-05-15 14:35:52] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
 [2026-05-15 14:35:52] Parsed agency: Yes
 [2026-05-15 14:35:52] Login successful: AgentId=AG-DEMO-001
+[2026-05-16 16:00:17] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-16 16:00:17] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-16 16:01:37] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-16 16:01:37] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-16 16:01:38] Response status: 200
+[2026-05-16 16:01:38] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-16 16:01:38] Parsed agency: Yes
+[2026-05-16 16:01:38] Login successful: AgentId=AG-DEMO-001
+[2026-05-16 16:32:35] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-16 16:32:35] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-16 16:32:36] Response status: 200
+[2026-05-16 16:32:36] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-16 16:32:36] Parsed agency: Yes
+[2026-05-16 16:32:36] Login successful: AgentId=AG-DEMO-001

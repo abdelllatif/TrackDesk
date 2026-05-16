@@ -18,8 +18,8 @@
         "Seconds": 567.6196775
       },
       "127.0.0.1": {
-        "Visits": 5,
-        "Seconds": 270.9380825
+        "Visits": 12,
+        "Seconds": 1520.7756728000004
       },
       "smashkarts.io": {
         "Visits": 2,
@@ -30,12 +30,20 @@
         "Seconds": 274.0267282
       },
       "chatgpt.com": {
-        "Visits": 16,
-        "Seconds": 1061.1898069999997
+        "Visits": 20,
+        "Seconds": 1389.7081903999997
       },
       "ChatGPT": {
         "Visits": 1,
         "Seconds": 1030.5406411
+      },
+      "github.com": {
+        "Visits": 16,
+        "Seconds": 519.5940314999999
+      },
+      "discord.com": {
+        "Visits": 1,
+        "Seconds": 562.0199783
       }
     },
     "2026-05-15": {

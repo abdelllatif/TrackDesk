@@ -20,6 +20,8 @@ public static class TrackingSyncService
     private static string? _apiBaseUrl;
     private static string? _agentId;
     private static string? _agentName;
+    private static string? _machineId;
+    private static string? _sessionId;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -27,13 +29,15 @@ public static class TrackingSyncService
         WriteIndented = false
     };
 
-    public static void Initialize(string apiBaseUrl, string agentId, string agentName)
+    public static void Initialize(string apiBaseUrl, string agentId, string agentName, string machineId, string sessionId)
     {
         lock (_lock)
         {
             _apiBaseUrl = apiBaseUrl?.TrimEnd('/');
             _agentId = agentId;
             _agentName = agentName;
+            _machineId = machineId;
+            _sessionId = sessionId;
         }
 
         // Sync every 30 seconds
@@ -108,8 +112,10 @@ public static class TrackingSyncService
 
             var payload = new
             {
-                agentId = evt.AgentId,
-                agentName = evt.AgentName,
+                agentId = _agentId, // Use the service-level IDs to ensure consistency
+                agentName = _agentName,
+                machineId = _machineId,
+                sessionId = _sessionId,
                 eventType = evt.Type,
                 data = evt.DataElement,
                 timestampUtc = evt.TimestampUtc

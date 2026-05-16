@@ -1,6 +1,8 @@
 {
   "agentName": "Agence Demo",
   "agentId": "AG-DEMO-001",
+  "machineId": "DESKTOP-FI084E5",
+  "sessionId": "7ef591dd-fd78-4780-8268-d0ee873132db",
   "trackingIntervalMs": 100,
   "apiEnabled": true,
   "apiListenPort": 17820,

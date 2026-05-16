@@ -342,8 +342,8 @@ function initPusher() {
             
             channel.bind('update', function(data) {
                 console.log('Real-time update received:', data);
-                // Only refresh if the update is for the current agent or no agent is selected
-                if (!AGENT_ID || data.agent_id === AGENT_ID) {
+                // Only refresh if the update is for the current agent
+                if (AGENT_ID && (data.agent_id === AGENT_ID || data.machine_id === AGENT_ID)) {
                     refreshData();
                 }
             });
@@ -554,35 +554,34 @@ function refreshData() {
 
     // Fetch all tracking data in parallel
     $.get(`${API_BASE}/all?agent_id=${AGENT_ID}`, function(data) {
-        // Process all responses
-        if (data.health && !data.health.error) {
-            $('#healthStatus').removeClass('bg-slate-700').addClass('bg-emerald-500/20 text-emerald-400').text('Online');
+        // Process health
+        if (data.health && data.health.status !== 'offline') {
+            $('#healthStatus').removeClass('bg-rose-500/20 text-rose-400 bg-slate-700')
+                           .addClass('bg-emerald-500/20 text-emerald-400').text('Online');
             $('#agentName').text(data.health.agentName || '--');
             $('#serverTime').text(data.health.serverUtc ? new Date(data.health.serverUtc).toLocaleString() : '--');
             $('#snapshotTime').text(data.health.snapshotLastUpdatedUtc ? new Date(data.health.snapshotLastUpdatedUtc).toLocaleString() : '--');
-            $('#apiPort').text(data.health.apiPort || '--');
         } else {
-            $('#healthStatus').removeClass('bg-emerald-500/20 text-emerald-400').addClass('bg-rose-500/20 text-rose-400').text('Agent Offline');
+            $('#healthStatus').removeClass('bg-emerald-500/20 text-emerald-400 bg-slate-700')
+                           .addClass('bg-rose-500/20 text-rose-400').text('Offline');
         }
 
         // Process foreground
-        if (data.foreground && !data.foreground.error) {
+        if (data.foreground) {
             $('#foregroundMessage').text(data.foreground.message || 'No activity detected');
-        } else {
-            $('#foregroundMessage').text('Tracking agent offline - unable to fetch activity');
         }
 
         // Process windows
-        if (data.windows && !data.windows.error && data.windows.length > 0) {
-            $('#activeWindowsCount').text(data.windows.length || 0);
+        if (data.windows && data.windows.length > 0) {
+            $('#activeWindowsCount').text(data.windows.length);
             let html = '';
             data.windows.forEach(function(win) {
                 html += `<div class="bg-slate-800/50 rounded-xl p-4 hover:bg-slate-800 transition-colors">
                     <div class="flex items-center justify-between mb-2">
-                        <p class="font-semibold truncate">${win.displayName || win.processName || 'Unknown'}</p>
-                        <span class="text-xs text-slate-400">${formatTime(win.seenSeconds || 0)}</span>
+                        <p class="font-semibold truncate">${win.application_name || 'Unknown'}</p>
+                        <span class="text-xs text-slate-400">${formatTime(win.duration_seconds)}</span>
                     </div>
-                    <p class="text-xs text-slate-400 truncate">${win.windowTitle || 'No title'}</p>
+                    <p class="text-xs text-slate-400 truncate">${win.window_title || 'No title'}</p>
                 </div>`;
             });
             $('#windowsList').html(html);
@@ -592,16 +591,16 @@ function refreshData() {
         }
 
         // Process browser sessions
-        if (data.browser_sessions && !data.browser_sessions.error && data.browser_sessions.length > 0) {
-            $('#browserSessionsCount').text(data.browser_sessions.length || 0);
+        if (data.browser_sessions && data.browser_sessions.length > 0) {
+            $('#browserSessionsCount').text(data.browser_sessions.length);
             let html = '';
             data.browser_sessions.forEach(function(session) {
                 html += `<div class="bg-slate-800/50 rounded-xl p-4 hover:bg-slate-800 transition-colors">
                     <div class="flex items-center justify-between mb-2">
-                        <p class="font-semibold truncate">${session.browser || 'Unknown'}</p>
-                        <span class="text-xs text-slate-400">${formatTime(session.durationSeconds || 0)}</span>
+                        <p class="font-semibold truncate">${session.browser_name || 'Browser'}</p>
+                        <span class="text-xs text-slate-400">${formatTime(session.duration_seconds)}</span>
                     </div>
-                    <p class="text-xs text-slate-400 truncate">${session.domain || session.pageTitle || 'No URL'}</p>
+                    <p class="text-xs text-slate-400 truncate">${session.domain || session.page_title || 'No URL'}</p>
                 </div>`;
             });
             $('#browserSessionsList').html(html);
@@ -611,53 +610,35 @@ function refreshData() {
         }
 
         // Process apps history
-        if (data.apps_history && !data.apps_history.error && data.apps_history.length > 0) {
-            $('#appsHistoryCount').text(data.apps_history.length || 0);
+        if (data.apps_history && data.apps_history.length > 0) {
+            $('#appsHistoryCount').text(data.apps_history.length);
             let html = '';
             data.apps_history.forEach(function(app) {
                 html += `<tr class="hover:bg-slate-800/50 transition-colors">
-                    <td class="p-4 font-medium">${app.processName || 'Unknown'}</td>
-                    <td class="p-4">${app.displayName || '--'}</td>
-                    <td class="p-4 text-emerald-400">${formatTime(app.foregroundSeconds || 0)}</td>
-                    <td class="p-4 text-blue-400">${formatTime(app.totalSeconds || 0)}</td>
+                    <td class="p-4 font-medium">${app.application_name || 'Unknown'}</td>
+                    <td class="p-4">${app.application_name || '--'}</td>
+                    <td class="p-4 text-emerald-400">${formatTime(app.duration_seconds)}</td>
+                    <td class="p-4 text-blue-400">${formatTime(app.duration_seconds)}</td>
                 </tr>`;
             });
             $('#appsHistoryTable').html(html);
         } else {
             $('#appsHistoryCount').text('0');
-            $('#appsHistoryTable').html('<tr><td colspan="4" class="p-4 text-center text-slate-500">No applications tracked</td></tr>');
-        }
-
-        // Process domain stats
-        if (data.browser_domain_stats && !data.browser_domain_stats.error && data.browser_domain_stats.length > 0) {
-            let html = '';
-            data.browser_domain_stats.forEach(function(stat) {
-                html += `<div class="bg-slate-800/50 rounded-xl p-4 hover:bg-slate-800 transition-colors">
-                    <div class="flex items-center justify-between mb-2">
-                        <p class="font-semibold truncate">${stat.domain || 'Unknown'}</p>
-                        <span class="text-xs text-slate-400">${stat.visitsToday || 0} visits</span>
-                    </div>
-                    <p class="text-xs text-rose-400">${formatTime(stat.secondsThisRun || 0)}</p>
-                </div>`;
-            });
-            $('#domainStatsGrid').html(html);
-        } else {
-            $('#domainStatsGrid').html('<p class="text-slate-500 text-sm col-span-full">No domain statistics available</p>');
+            $('#appsHistoryTable').html('<tr><td colspan="4" class="p-4 text-center text-slate-500">No history available</td></tr>');
         }
 
         // Process file history
-        if (data.file_history && !data.file_history.error && data.file_history.length > 0) {
-            $('#fileActivitiesCount').text(data.file_history.length || 0);
+        if (data.file_history && data.file_history.length > 0) {
+            $('#fileActivitiesCount').text(data.file_history.length);
             let html = '';
             const actionColors = {
-                'opened': 'bg-blue-500/10 text-blue-400',
-                'created': 'bg-emerald-500/10 text-emerald-400',
-                'modified': 'bg-amber-500/10 text-amber-400',
-                'deleted': 'bg-rose-500/10 text-rose-400',
-                'downloaded': 'bg-purple-500/10 text-purple-400'
+                'Opened': 'bg-blue-500/10 text-blue-400',
+                'Created': 'bg-emerald-500/10 text-emerald-400',
+                'Modified': 'bg-amber-500/10 text-amber-400',
+                'Deleted': 'bg-rose-500/10 text-rose-400'
             };
-            data.file_history.slice(0, 20).forEach(function(file) {
-                const color = actionColors[file.type] || 'bg-slate-500/10 text-slate-400';
+            data.file_history.forEach(function(file) {
+                const color = actionColors[file.activity_type] || 'bg-slate-500/10 text-slate-400';
                 html += `<div class="bg-slate-800/50 rounded-xl p-4 hover:bg-slate-800 transition-colors">
                     <div class="flex items-center justify-between mb-2">
                         <div class="flex items-center gap-3">
@@ -665,11 +646,11 @@ function refreshData() {
                                 <i class="fa-solid fa-file text-white text-sm"></i>
                             </div>
                             <div>
-                                <p class="font-semibold truncate text-sm">${file.fileName || 'Unknown'}</p>
-                                <p class="text-xs text-slate-400 truncate">${file.filePath || '--'}</p>
+                                <p class="font-semibold truncate text-sm">${file.file_name || 'Unknown'}</p>
+                                <p class="text-xs text-slate-400 truncate">${file.file_path || '--'}</p>
                             </div>
                         </div>
-                        <span class="${color} text-xs px-2 py-1 rounded-full capitalize">${file.type || 'unknown'}</span>
+                        <span class="${color} text-xs px-2 py-1 rounded-full">${file.activity_type || 'Activity'}</span>
                     </div>
                 </div>`;
             });

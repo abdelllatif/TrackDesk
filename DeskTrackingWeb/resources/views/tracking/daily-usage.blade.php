@@ -100,6 +100,15 @@
             <h1 class="text-2xl font-bold">Daily Usage History</h1>
             
             <div class="flex items-center gap-4">
+                <div class="bg-slate-800 rounded-3xl px-4 py-2 flex items-center gap-2 text-sm">
+                    <i class="fa-solid fa-filter"></i>
+                    <select id="agentFilter" class="bg-transparent outline-none" onchange="fetchDailyUsageHistory()">
+                        <option value="">Tous les agents</option>
+                        @foreach(\App\Models\Agency::orderBy('agent_name')->get() as $agency)
+                            <option value="{{ $agency->agent_id }}">{{ $agency->agent_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <button onclick="exportData()" class="px-4 py-2 bg-violet-600 hover:bg-violet-700 rounded-xl transition-colors flex items-center gap-2">
                     <i class="fa-solid fa-download"></i>
                     <span class="text-sm">Export</span>
@@ -217,7 +226,8 @@ function formatTime(seconds) {
 
 // Fetch daily usage history
 function fetchDailyUsageHistory() {
-    $.get(`${API_BASE}/daily-usage-history`, function(data) {
+    const agentId = $('#agentFilter').val();
+    $.get(`${API_BASE}/daily-usage-history`, { agent_id: agentId }, function(data) {
         let totalSeconds = 0;
         let totalFiles = 0;
         

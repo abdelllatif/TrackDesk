@@ -13,6 +13,8 @@ class WindowTracking extends Model
 
     protected $fillable = [
         'agent_id',
+        'machine_id',
+        'session_id',
         'window_title',
         'application_name',
         'url',
@@ -30,6 +32,7 @@ class WindowTracking extends Model
         'activated_at' => 'datetime',
         'last_seen_at' => 'datetime',
         'deactivated_at' => 'datetime',
+        'duration_seconds' => 'float',
         'tracking_date' => 'date',
     ];
 }

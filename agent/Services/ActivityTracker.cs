@@ -23,6 +23,7 @@ public class ActivityTracker
 
     private Timer? _trackTimer;
     private Timer? _snapshotTimer;
+    private Timer? _heartbeatTimer;
 
     private string _agentId = "";
     private string _agentName = "";
@@ -169,16 +170,46 @@ public class ActivityTracker
         _snapshotTimer.Start();
 
         StartFileWatchers();
+
+        // Start heartbeat timer (every 10 seconds)
+        _heartbeatTimer = new Timer(TimeSpan.FromSeconds(10).TotalMilliseconds);
+        _heartbeatTimer.Elapsed += (s, e) => SendHeartbeat();
+        _heartbeatTimer.AutoReset = true;
+        _heartbeatTimer.Start();
+
+        // Initial heartbeat
+        SendHeartbeat();
+    }
+
+    private void SendHeartbeat()
+    {
+        try
+        {
+            Debug.WriteLine($"[Tracker] Sending heartbeat for {_agentName} ({_agentId})");
+            // We use the sync service to send a heartbeat event
+            // The Laravel backend updates last_seen_at for any request from the agent
+            TrackingSyncService.TriggerSync();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Heartbeat Error] {ex.Message}");
+        }
     }
 
     private void OnTrack(object? sender, ElapsedEventArgs e)
     {
         try
         {
-            TrackForegroundApp();
+            bool foregroundChanged = TrackForegroundApp();
             TrackAllOpenApps();
             TrackBrowserActivity();
             PublishLiveUiState();
+
+            // If activity changed, trigger an immediate sync
+            if (foregroundChanged)
+            {
+                TrackingSyncService.TriggerSync();
+            }
         }
         catch (Exception ex)
         {
@@ -241,17 +272,17 @@ public class ActivityTracker
         }
     }
 
-    private void TrackForegroundApp()
+    private bool TrackForegroundApp()
     {
         IntPtr hwnd = GetForegroundWindow();
-        if (hwnd == IntPtr.Zero) return;
+        if (hwnd == IntPtr.Zero) return false;
 
         GetWindowThreadProcessId(hwnd, out uint pid);
         Process? proc = null;
-        try { proc = Process.GetProcessById((int)pid); } catch { return; }
+        try { proc = Process.GetProcessById((int)pid); } catch { return false; }
 
         string procName = proc.ProcessName;
-        if (ExcludedProcesses.Contains(procName)) return;
+        if (ExcludedProcesses.Contains(procName)) return false;
 
         StringBuilder sb = new StringBuilder(1024);
         GetWindowText(hwnd, sb, sb.Capacity);
@@ -272,7 +303,10 @@ public class ActivityTracker
             string msg = $"{displayName}  |  {title}";
             Debug.WriteLine($"[Tracker] Foreground changed: {msg}");
             ActivityChanged?.Invoke(this, new ActivityChangedEventArgs { Message = msg });
+            return true;
         }
+
+        return false;
     }
 
     /// <summary>Commits the current foreground segment into history and optional session log.</summary>
@@ -284,17 +318,20 @@ public class ActivityTracker
         DateTime end = DateTime.Now;
         double elapsed = (end - _foregroundStart).TotalSeconds;
 
-        if (elapsed >= MinForegroundSessionLogSeconds)
+        // Use more precision for duration
+        if (elapsed >= 0.01) // Log even very short segments if they are detectable
         {
             var session = new AppForegroundSession
             {
                 ProcessName = _lastForegroundProcess,
                 DisplayName = GetDisplayName(_lastForegroundProcess),
                 WindowTitle = _lastForegroundTitle,
-                StartUtc = _foregroundStart,
-                EndUtc = end
+                StartUtc = _foregroundStart.ToUniversalTime(),
+                EndUtc = end.ToUniversalTime()
             };
             
+            Debug.WriteLine($"[Tracker] Closing segment: {_lastForegroundProcess} ({elapsed:F2}s)");
+
             // Save locally before emitting event
             LocalTrackingStorage.SaveAppForegroundSession(session, _agentId, _agentName);
             

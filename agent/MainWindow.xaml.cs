@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -80,7 +80,7 @@ public partial class MainWindow : Window
         string apiBaseUrl = string.IsNullOrWhiteSpace(_settings.AgencyLoginUrl)
             ? "http://127.0.0.1:8000"
             : _settings.AgencyLoginUrl.Trim();
-        TrackingSyncService.Initialize(apiBaseUrl, _settings.AgentId ?? "", _settings.AgentName ?? "Agent");
+        TrackingSyncService.Initialize(apiBaseUrl, _settings.AgentId ?? "", _settings.AgentName ?? "Agent", _settings.MachineId, _settings.SessionId);
 
         // Hide window to run in background
         Hide();

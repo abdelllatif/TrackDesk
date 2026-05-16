@@ -146,9 +146,14 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="p-6">Agent #{{ $app->agent_id }}</td>
+                                <td class="p-6">
+                                    <div class="flex flex-col">
+                                        <span class="font-bold text-slate-100">{{ $app->agent?->agent_name ?: 'Agent #' . $app->agent_id }}</span>
+                                        <span class="text-xs text-slate-500 font-mono">{{ $app->machine_id ?: 'Unknown PC' }}</span>
+                                    </div>
+                                </td>
                                 <td class="p-6">{{ $app->opened_at ? $app->opened_at->format('H:i') : '-' }}</td>
-                                <td class="p-6 font-mono">{{ gmdate('H:i:s', $app->duration_seconds) }}</td>
+                                <td class="p-6 font-mono">{{ gmdate('H:i:s', floor($app->duration_seconds)) }}</td>
                                 <td class="p-6">
                                     <span class="px-4 py-1.5 bg-emerald-500/10 text-emerald-400 rounded-3xl text-xs font-medium inline-flex items-center gap-1">
                                         <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
@@ -196,10 +201,15 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="p-6">Agent #{{ $app->agent_id }}</td>
+                                <td class="p-6">
+                                    <div class="flex flex-col">
+                                        <span class="font-bold text-slate-100">{{ $app->agent?->agent_name ?: 'Agent #' . $app->agent_id }}</span>
+                                        <span class="text-xs text-slate-500 font-mono">{{ $app->machine_id ?: 'Unknown PC' }}</span>
+                                    </div>
+                                </td>
                                 <td class="p-6">{{ $app->opened_at ? $app->opened_at->format('d/m H:i') : '-' }}</td>
                                 <td class="p-6">{{ $app->closed_at ? $app->closed_at->format('d/m H:i') : '-' }}</td>
-                                <td class="p-6 font-mono">{{ gmdate('H:i:s', $app->duration_seconds) }}</td>
+                                <td class="p-6 font-mono">{{ gmdate('H:i:s', floor($app->duration_seconds)) }}</td>
                             </tr>
                             @empty
                             <tr>

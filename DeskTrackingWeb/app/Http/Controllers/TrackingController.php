@@ -160,20 +160,23 @@ class TrackingController extends Controller
         $agentActivities = [];
         
         foreach ($agents as $agent) {
-            // Get active window for this agent
+            // Get active window for this specific agent instance (machine)
             $activeWindow = WindowTracking::where('agent_id', $agent->agent_id)
+                ->when($agent->machine_id, fn($q) => $q->where('machine_id', $agent->machine_id))
                 ->where('is_active', true)
                 ->orderBy('updated_at', 'desc')
                 ->first();
             
-            // Get active browser session for this agent
+            // Get active browser session
             $activeBrowser = BrowserTracking::where('agent_id', $agent->agent_id)
+                ->when($agent->machine_id, fn($q) => $q->where('machine_id', $agent->machine_id))
                 ->where('is_active', true)
                 ->orderBy('updated_at', 'desc')
                 ->first();
             
-            // Get active application for this agent
+            // Get active application
             $activeApp = ApplicationTracking::where('agent_id', $agent->agent_id)
+                ->when($agent->machine_id, fn($q) => $q->where('machine_id', $agent->machine_id))
                 ->where('is_active', true)
                 ->orderBy('updated_at', 'desc')
                 ->first();
@@ -181,6 +184,8 @@ class TrackingController extends Controller
             $activity = [
                 'agent_id' => $agent->agent_id,
                 'agent_name' => $agent->agent_name,
+                'machine_id' => $agent->machine_id,
+                'status' => ($agent->last_seen_at && now()->diffInSeconds($agent->last_seen_at) < 30) ? 'online' : 'offline',
                 'current_activity' => null,
                 'activity_type' => null,
                 'started_at' => null,
