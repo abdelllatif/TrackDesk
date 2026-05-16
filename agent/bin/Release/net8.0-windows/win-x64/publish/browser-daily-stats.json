@@ -1,0 +1,98 @@
+{
+  "Days": {
+    "2026-05-15": {
+      "127.0.0.1": {
+        "Visits": 1,
+        "Seconds": 259.0368877
+      },
+      "cursor.com": {
+        "Visits": 1,
+        "Seconds": 16.504837
+      },
+      "chatgpt.com": {
+        "Visits": 2,
+        "Seconds": 44.4193027
+      }
+    },
+    "2026-05-14": {
+      "web.facebook.com": {
+        "Visits": 1,
+        "Seconds": 14330.7456588
+      },
+      "127.0.0.1": {
+        "Visits": 2,
+        "Seconds": 837.8502335000001
+      },
+      "AgentTrack - Tableau de Bord": {
+        "Visits": 1,
+        "Seconds": 1486.5931396
+      },
+      "pusher.com": {
+        "Visits": 1,
+        "Seconds": 28621.3250612
+      },
+      "dashboard.pusher.com": {
+        "Visits": 5,
+        "Seconds": 628.6028495
+      },
+      "chatgpt.com": {
+        "Visits": 3,
+        "Seconds": 123.19968070000002
+      },
+      "accounts.google.com": {
+        "Visits": 0,
+        "Seconds": 0.37617360000000005
+      },
+      "Pusher | Leader In Realtime Technologies": {
+        "Visits": 0,
+        "Seconds": 0.0758977
+      },
+      "Real-Time Dashboard - TrackDesk": {
+        "Visits": 1,
+        "Seconds": 593.1818725
+      },
+      "Nouvel onglet - Personnel \u2013 Microsoft? Edge": {
+        "Visits": 1,
+        "Seconds": 52272.9851247
+      },
+      "bing.com": {
+        "Visits": 2,
+        "Seconds": 11.603821
+      },
+      "microsip.org": {
+        "Visits": 3,
+        "Seconds": 151.11806180000002
+      }
+    },
+    "2026-05-13": {
+      "127.0.0.1": {
+        "Visits": 6,
+        "Seconds": 567.14341
+      },
+      "chatgpt.com": {
+        "Visits": 4,
+        "Seconds": 208.49110760000002
+      },
+      "jetbrains.com": {
+        "Visits": 2,
+        "Seconds": 325.30177050000003
+      },
+      "linkedin.com": {
+        "Visits": 2,
+        "Seconds": 73.89137849999999
+      },
+      "AgentTrack - Tableau de Bord": {
+        "Visits": 1,
+        "Seconds": 5124.0691745
+      },
+      "brave": {
+        "Visits": 1,
+        "Seconds": 124.2466682
+      },
+      "Historique": {
+        "Visits": 1,
+        "Seconds": 74.4155974
+      }
+    }
+  }
+}

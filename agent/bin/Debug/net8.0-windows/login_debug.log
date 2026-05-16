@@ -1,0 +1,79 @@
+[2026-05-14 13:03:52] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-14 13:03:52] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-14 13:03:52] Response status: 200
+[2026-05-14 13:03:52] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-14 13:03:52] Parsed agency: Yes
+[2026-05-14 13:07:08] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-14 13:07:08] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-14 13:07:09] Response status: 200
+[2026-05-14 13:07:09] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-14 13:07:09] Parsed agency: Yes
+[2026-05-14 13:07:09] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 00:29:17] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 00:29:17] Request body: {"agent_name":"Agence Demo","password":"PASSWORD12"}
+[2026-05-15 10:31:37] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 10:31:37] Request body: {"agent_name":"Agent Name","password":"efgyr"}
+[2026-05-15 10:31:38] Response status: 422
+[2026-05-15 10:31:38] Response body: {"message":"Invalid credentials.","errors":{"agent_name":["Invalid credentials."]}}
+[2026-05-15 10:31:53] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 10:31:53] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 10:31:53] Response status: 200
+[2026-05-15 10:31:53] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 10:31:53] Parsed agency: Yes
+[2026-05-15 10:31:53] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 10:34:16] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 10:34:16] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 10:34:43] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 10:34:43] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 10:34:43] Response status: 200
+[2026-05-15 10:34:43] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 10:34:43] Parsed agency: Yes
+[2026-05-15 10:34:43] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 12:39:30] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 12:39:30] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 12:39:31] Response status: 200
+[2026-05-15 12:39:31] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 12:39:31] Parsed agency: Yes
+[2026-05-15 12:39:31] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 12:58:36] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 12:58:36] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 12:58:37] Response status: 200
+[2026-05-15 12:58:37] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 12:58:37] Parsed agency: Yes
+[2026-05-15 12:58:37] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 13:28:21] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 13:28:21] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 13:28:21] Response status: 200
+[2026-05-15 13:28:21] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 13:28:21] Parsed agency: Yes
+[2026-05-15 13:28:21] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 13:38:45] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 13:38:45] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 13:38:46] Response status: 200
+[2026-05-15 13:38:46] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 13:38:46] Parsed agency: Yes
+[2026-05-15 13:38:46] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 13:55:47] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 13:55:47] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 13:55:51] Response status: 200
+[2026-05-15 13:55:51] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 13:55:51] Parsed agency: Yes
+[2026-05-15 13:55:51] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 14:01:51] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 14:01:51] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 14:01:52] Response status: 200
+[2026-05-15 14:01:52] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 14:01:52] Parsed agency: Yes
+[2026-05-15 14:01:52] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 14:05:13] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 14:05:13] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 14:05:15] Response status: 200
+[2026-05-15 14:05:15] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 14:05:15] Parsed agency: Yes
+[2026-05-15 14:05:15] Login successful: AgentId=AG-DEMO-001
+[2026-05-15 14:35:51] Attempting login to: http://127.0.0.1:8000/agency/login
+[2026-05-15 14:35:51] Request body: {"agent_name":"Agence Demo","password":"password12"}
+[2026-05-15 14:35:52] Response status: 200
+[2026-05-15 14:35:52] Response body: {"agency":{"id":1,"agent_id":"AG-DEMO-001","agent_name":"Agence Demo"}}
+[2026-05-15 14:35:52] Parsed agency: Yes
+[2026-05-15 14:35:52] Login successful: AgentId=AG-DEMO-001

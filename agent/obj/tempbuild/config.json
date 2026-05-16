@@ -1,0 +1,9 @@
+{
+  "agentName": "Agent Name",
+  "trackingIntervalMs": 100,
+  "apiEnabled": true,
+  "apiListenPort": 17820,
+  "apiExposeOnLan": false,
+  "agencyLoginUrl": "http://127.0.0.1:8000/agency/login",
+  "runAtWindowsLogin": true
+}

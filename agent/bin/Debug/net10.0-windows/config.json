@@ -1,0 +1,7 @@
+{
+  "AgentName": "Abdellatif",
+  "TrackingIntervalMs": 500,
+  "ApiEnabled": true,
+  "ApiListenPort": 17820,
+  "ApiExposeOnLan": false
+}

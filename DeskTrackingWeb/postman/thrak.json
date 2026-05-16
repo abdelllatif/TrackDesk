@@ -1,0 +1,15 @@
+{
+  "_note": "This file is NOT a Postman collection (Import will fail). For Postman: import AgencyAuth.postman_collection.json from this folder. Use the register/login objects below as raw JSON bodies only.",
+  "baseUrl": "http://127.0.0.1:8000",
+  "registerUrl": "http://127.0.0.1:8000/agency/register",
+  "loginUrl": "http://127.0.0.1:8000/agency/login",
+  "register": {
+    "agent_id": "AG-DEMO-001",
+    "agent_name": "Agence Demo",
+    "password": "password12"
+  },
+  "login": {
+    "agent_name": "Agence Demo",
+    "password": "password12"
+  }
+}

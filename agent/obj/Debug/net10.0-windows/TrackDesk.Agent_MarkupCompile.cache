@@ -1,0 +1,20 @@
+﻿TrackDesk.Agent
+
+
+winexe
+C#
+.cs
+C:\Users\Abdellatif Hissoune\TrackDesk\agent\obj\Debug\net10.0-windows\
+agent
+none
+false
+TRACE;DEBUG;NET;NET10_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NET9_0_OR_GREATER;NET10_0_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER;WINDOWS7_0_OR_GREATER
+C:\Users\Abdellatif Hissoune\TrackDesk\agent\App.xaml
+2-1370519678
+
+12-1494959303
+3461904319419
+AgentSetupWindow.xaml;MainWindow.xaml;
+
+True
+
